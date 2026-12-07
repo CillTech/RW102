@@ -6,7 +6,6 @@ const POSITION_API = `${API_BASE}/positions`;
 let allAccounts = [];
 let accountModal;
 
-// Khởi chạy khi trang tải xong
 document.addEventListener("DOMContentLoaded", () => {
     accountModal = new bootstrap.Modal(document.getElementById("accountModal"));
     loadDepartments();
@@ -14,7 +13,6 @@ document.addEventListener("DOMContentLoaded", () => {
     loadAccounts();
 });
 
-// 1. Lấy danh sách Account (GET /api/v1/accounts)
 async function loadAccounts() {
     const tbody = document.getElementById("accountTableBody");
     try {
@@ -28,45 +26,36 @@ async function loadAccounts() {
         tbody.innerHTML = `
             <tr>
                 <td colspan="8" class="text-center text-danger py-4">
-                    Lỗi kết nối Backend (${ACCOUNT_API}).
+                    Lỗi kết nối Backend (${ACCOUNT_API}). Hãy kiểm tra Spring Boot đã chạy chưa!
                 </td>
             </tr>
         `;
-        showAlert("Không kết nối được tới API Backend: " + error.message, "danger");
+        showAlert("Không kết nối được tới API Backend!", "danger");
     }
 }
 
-// 2. Lấy danh sách Department 
 async function loadDepartments() {
-    try {
-        const response = await fetch(DEPARTMENT_API);
-        const departments = await response.json();
-        const select = document.getElementById("departmentId");
-        select.innerHTML = `<option value="">-- Chọn phòng ban --</option>`;
-        departments.forEach(dept => {
-            select.innerHTML += `<option value="${dept.id}">${escapeHtml(dept.name)}</option>`;
-        });
-    } catch (error) {
-        console.error("Lỗi tải Department:", error);
-    }
+    const response = await fetch(DEPARTMENT_API);
+    if (!response.ok) return;
+    const departments = await response.json();
+    const select = document.getElementById("departmentId");
+    select.innerHTML = `<option value="">-- Chọn phòng ban --</option>`;
+    departments.forEach(dept => {
+        select.innerHTML += `<option value="${dept.id}">${escapeHtml(dept.name)}</option>`;
+    });
 }
 
-// 3. Lấy danh sách Position
 async function loadPositions() {
-    try {
-        const response = await fetch(POSITION_API);
-        const positions = await response.json();
-        const select = document.getElementById("positionId");
-        select.innerHTML = `<option value="">-- Chọn chức vụ --</option>`;
-        positions.forEach(pos => {
-            select.innerHTML += `<option value="${pos.id}">${escapeHtml(pos.name)}</option>`;
-        });
-    } catch (error) {
-        console.error("Lỗi tải Position:", error);
-    }
+    const response = await fetch(POSITION_API);
+    if (!response.ok) return;
+    const positions = await response.json();
+    const select = document.getElementById("positionId");
+    select.innerHTML = `<option value="">-- Chọn chức vụ --</option>`;
+    positions.forEach(pos => {
+        select.innerHTML += `<option value="${pos.id}">${escapeHtml(pos.name)}</option>`;
+    });
 }
 
-// Hiển thị dữ liệu lên bảng
 function renderTable(accounts) {
     const tbody = document.getElementById("accountTableBody");
     document.getElementById("totalCount").textContent = accounts.length;
@@ -99,7 +88,6 @@ function renderTable(accounts) {
     `).join("");
 }
 
-// Lọc nhanh theo từ khóa
 function filterAccounts() {
     const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
     if (!keyword) {
@@ -115,7 +103,6 @@ function filterAccounts() {
     renderTable(filtered);
 }
 
-// Mở modal thêm mới
 function openCreateModal() {
     document.getElementById("accountForm").reset();
     document.getElementById("accountId").value = "";
@@ -124,32 +111,26 @@ function openCreateModal() {
     accountModal.show();
 }
 
-// Mở modal sửa 
 async function openEditModal(id) {
-    try {
-        const response = await fetch(`${ACCOUNT_API}/${id}`);
-        if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.message || "Không tìm thấy Account!");
-        }
-        const acc = await response.json();
-
-        document.getElementById("accountId").value = acc.id;
-        document.getElementById("username").value = acc.username || "";
-        document.getElementById("fullName").value = acc.fullName || "";
-        document.getElementById("email").value = acc.email || "";
-        document.getElementById("departmentId").value = acc.department ? acc.department.id : "";
-        document.getElementById("positionId").value = acc.position ? acc.position.id : "";
-
-        document.getElementById("modalTitle").textContent = `Cập nhật Account #${acc.id}`;
-        document.getElementById("saveBtn").textContent = "Cập nhật";
-        accountModal.show();
-    } catch (error) {
-        showAlert(error.message, "danger");
+    const response = await fetch(`${ACCOUNT_API}/${id}`);
+    if (!response.ok) {
+        showAlert("Không tìm thấy Account!", "danger");
+        return;
     }
+    const acc = await response.json();
+
+    document.getElementById("accountId").value = acc.id;
+    document.getElementById("username").value = acc.username || "";
+    document.getElementById("fullName").value = acc.fullName || "";
+    document.getElementById("email").value = acc.email || "";
+    document.getElementById("departmentId").value = acc.department ? acc.department.id : "";
+    document.getElementById("positionId").value = acc.position ? acc.position.id : "";
+
+    document.getElementById("modalTitle").textContent = `Cập nhật Account #${acc.id}`;
+    document.getElementById("saveBtn").textContent = "Cập nhật";
+    accountModal.show();
 }
 
-// 4. Lưu Account 
 async function saveAccount(event) {
     event.preventDefault();
 
@@ -169,49 +150,40 @@ async function saveAccount(event) {
     const url = isUpdate ? `${ACCOUNT_API}/${id}` : ACCOUNT_API;
     const method = isUpdate ? "PUT" : "POST";
 
-    try {
-        const response = await fetch(url, {
-            method: method,
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(payload)
-        });
+    const response = await fetch(url, {
+        method: method,
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+    });
 
-        const data = await response.json();
-        if (!response.ok) {
-            throw new Error(data.message || "Thao tác thất bại!");
-        }
-
-        accountModal.hide();
-        showAlert(isUpdate ? "Cập nhật Account thành công!" : "Thêm mới Account thành công!", "success");
-        loadAccounts();
-    } catch (error) {
-        showAlert(error.message, "danger");
+    if (!response.ok) {
+        showAlert("Lưu thất bại! Kiểm tra lại Email/Username có bị trùng không.", "danger");
+        return;
     }
+
+    accountModal.hide();
+    showAlert(isUpdate ? "Cập nhật Account thành công!" : "Thêm mới Account thành công!", "success");
+    loadAccounts();
 }
 
-// 5. Xóa Account 
 async function deleteAccount(id, username) {
     if (!confirm(`Bạn có chắc muốn xóa Account "${username}" (ID = ${id}) không?`)) {
         return;
     }
 
-    try {
-        const response = await fetch(`${ACCOUNT_API}/${id}`, {
-            method: "DELETE"
-        });
+    const response = await fetch(`${ACCOUNT_API}/${id}`, {
+        method: "DELETE"
+    });
 
-        const data = await response.json();
-        if (!response.ok) {
-            throw new Error(data.message || "Xóa Account thất bại!");
-        }
-
-        showAlert(data.message || "Xóa Account thành công!", "success");
-        loadAccounts();
-    } catch (error) {
-        showAlert(error.message, "danger");
+    if (!response.ok) {
+        showAlert("Không thể xóa Account này (có thể đang được liên kết ở bảng khác).", "danger");
+        return;
     }
+
+    showAlert("Xóa Account thành công!", "success");
+    loadAccounts();
 }
 
 function showAlert(message, type = "success") {

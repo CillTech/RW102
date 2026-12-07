@@ -1,8 +1,6 @@
 package com.vti.testingsystem.service.impl;
 
 import com.vti.testingsystem.entity.Account;
-import com.vti.testingsystem.entity.Department;
-import com.vti.testingsystem.entity.Position;
 import com.vti.testingsystem.repository.AccountRepository;
 import com.vti.testingsystem.repository.DepartmentRepository;
 import com.vti.testingsystem.repository.PositionRepository;
@@ -25,76 +23,60 @@ public class AccountServiceImpl implements IAccountService {
     private PositionRepository positionRepository;
 
     @Override
-    public List<Account> getAllAccounts() {
+    public List<Account> findAll() {
         return accountRepository.findAll();
     }
 
     @Override
-    public Account getAccountById(Integer id) {
-        return accountRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Account có ID = " + id));
+    public Account findById(Integer id) {
+        return accountRepository.findById(id).orElse(null);
     }
 
     @Override
-    public Account createAccount(Account account) {
-        if (accountRepository.existsByEmail(account.getEmail())) {
-            throw new IllegalArgumentException("Email '" + account.getEmail() + "' đã tồn tại!");
-        }
-        if (accountRepository.existsByUsername(account.getUsername())) {
-            throw new IllegalArgumentException("Username '" + account.getUsername() + "' đã tồn tại!");
+    public void create(Account account) {
+        if (account.getDepartment() != null && account.getDepartment().getId() != null) {
+            account.setDepartment(departmentRepository.findById(account.getDepartment().getId()).orElse(null));
+        } else {
+            account.setDepartment(null);
         }
 
-        account.setId(null);
-        account.setDepartment(findDepartment(account.getDepartment()));
-        account.setPosition(findPosition(account.getPosition()));
+        if (account.getPosition() != null && account.getPosition().getId() != null) {
+            account.setPosition(positionRepository.findById(account.getPosition().getId()).orElse(null));
+        } else {
+            account.setPosition(null);
+        }
 
-        return accountRepository.save(account);
+        accountRepository.save(account);
     }
 
     @Override
-    public Account updateAccount(Integer id, Account account) {
-        Account existing = getAccountById(id);
-
-        if (accountRepository.existsByEmailAndIdNot(account.getEmail(), id)) {
-            throw new IllegalArgumentException("Email '" + account.getEmail() + "' đã được sử dụng!");
-        }
-        if (accountRepository.existsByUsernameAndIdNot(account.getUsername(), id)) {
-            throw new IllegalArgumentException("Username '" + account.getUsername() + "' đã được sử dụng!");
+    public void update(Integer id, Account accountUpdate) {
+        Account account = accountRepository.findById(id).orElse(null);
+        if (account == null) {
+            return;
         }
 
-        existing.setEmail(account.getEmail());
-        existing.setUsername(account.getUsername());
-        existing.setFullName(account.getFullName());
-        existing.setDepartment(findDepartment(account.getDepartment()));
-        existing.setPosition(findPosition(account.getPosition()));
-        if (account.getCreateDate() != null) {
-            existing.setCreateDate(account.getCreateDate());
+        account.setEmail(accountUpdate.getEmail());
+        account.setUsername(accountUpdate.getUsername());
+        account.setFullName(accountUpdate.getFullName());
+
+        if (accountUpdate.getDepartment() != null && accountUpdate.getDepartment().getId() != null) {
+            account.setDepartment(departmentRepository.findById(accountUpdate.getDepartment().getId()).orElse(null));
+        } else {
+            account.setDepartment(null);
         }
 
-        return accountRepository.save(existing);
+        if (accountUpdate.getPosition() != null && accountUpdate.getPosition().getId() != null) {
+            account.setPosition(positionRepository.findById(accountUpdate.getPosition().getId()).orElse(null));
+        } else {
+            account.setPosition(null);
+        }
+
+        accountRepository.save(account);
     }
 
     @Override
-    public void deleteAccount(Integer id) {
-        if (!accountRepository.existsById(id)) {
-            throw new RuntimeException("Không tìm thấy Account có ID = " + id);
-        }
+    public void deleteById(Integer id) {
         accountRepository.deleteById(id);
-    }
-
-    private Department findDepartment(Department department) {
-        if (department == null || department.getId() == null) {
-            return null;
-        }
-        return departmentRepository.findById(department.getId())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Department có ID = " + department.getId()));
-    }
-
-    private Position findPosition(Position position) {
-        if (position == null || position.getId() == null) {
-            return null;
-        }
-        return positionRepository.findById(position.getId())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Position có ID = " + position.getId()));
     }
 }

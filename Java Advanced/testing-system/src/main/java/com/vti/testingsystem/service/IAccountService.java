@@ -6,13 +6,13 @@ import java.util.List;
 
 public interface IAccountService {
 
-    List<Account> getAllAccounts();
+    List<Account> findAll();
 
-    Account getAccountById(Integer id);
+    Account findById(Integer id);
 
-    Account createAccount(Account account);
+    void create(Account account);
 
-    Account updateAccount(Integer id, Account account);
+    void update(Integer id, Account account);
 
-    void deleteAccount(Integer id);
+    void deleteById(Integer id);
 }

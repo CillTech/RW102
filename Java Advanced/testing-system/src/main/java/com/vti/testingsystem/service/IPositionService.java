@@ -6,5 +6,5 @@ import java.util.List;
 
 public interface IPositionService {
 
-    List<Position> getAllPositions();
+    List<Position> findAll();
 }

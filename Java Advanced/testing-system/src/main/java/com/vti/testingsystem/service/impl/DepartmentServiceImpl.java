@@ -15,7 +15,7 @@ public class DepartmentServiceImpl implements IDepartmentService {
     private DepartmentRepository departmentRepository;
 
     @Override
-    public List<Department> getAllDepartments() {
+    public List<Department> findAll() {
         return departmentRepository.findAll();
     }
 }

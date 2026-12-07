@@ -15,7 +15,7 @@ public class PositionServiceImpl implements IPositionService {
     private PositionRepository positionRepository;
 
     @Override
-    public List<Position> getAllPositions() {
+    public List<Position> findAll() {
         return positionRepository.findAll();
     }
 }

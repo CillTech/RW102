@@ -7,12 +7,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDate;
 
@@ -46,13 +46,7 @@ public class Account {
     @JoinColumn(name = "position_id")
     private Position position;
 
-    @Column(name = "create_date")
+    @Column(name = "create_date", updatable = false)
+    @CreationTimestamp
     private LocalDate createDate;
-
-    @PrePersist
-    public void prePersist() {
-        if (this.createDate == null) {
-            this.createDate = LocalDate.now();
-        }
-    }
 }

@@ -1,206 +1,273 @@
-const API_BASE = "http://localhost:8081/api/v1";
-const ACCOUNT_API = `${API_BASE}/accounts`;
-const DEPARTMENT_API = `${API_BASE}/departments`;
-const POSITION_API = `${API_BASE}/positions`;
+var idUpdate = -1; // id account cần update
 
-let allAccounts = [];
-let accountModal;
+// load dữ liệu khi mở trang
+loadDepartments();
+loadPositions();
+loadTable();
 
-document.addEventListener("DOMContentLoaded", () => {
-    accountModal = new bootstrap.Modal(document.getElementById("accountModal"));
-    loadDepartments();
-    loadPositions();
-    loadAccounts();
+// hiển thị danh sách account
+function loadTable() {
+    // lấy từ khóa ở ô tìm kiếm
+    var keyword = $("#inputSearch").val().trim().toLowerCase();
+
+    // call api lấy danh sách account
+    $.ajax({
+        type: "GET",
+        url: "http://localhost:8081/api/v1/accounts",
+        dataType: "JSON",
+        success: function (response) {
+            var filteredAccounts = response;
+
+            // lọc theo username, fullName hoặc email
+            if (keyword !== "") {
+                filteredAccounts = response.filter(function (item) {
+                    var username = (item.username || "").toLowerCase();
+                    var fullName = (item.fullName || "").toLowerCase();
+                    var email = (item.email || "").toLowerCase();
+                    return (
+                        username.indexOf(keyword) !== -1 ||
+                        fullName.indexOf(keyword) !== -1 ||
+                        email.indexOf(keyword) !== -1
+                    );
+                });
+            }
+
+            $("#totalCount").text(filteredAccounts.length);
+            $(".account-table-body").empty(); // xóa dữ liệu cũ trong tbody
+
+            if (filteredAccounts.length === 0) {
+                $(".account-table-body").append(
+                    '<tr><td colspan="8" class="text-center py-4 text-muted">Không có account nào!</td></tr>',
+                );
+                return;
+            }
+
+            for (var i = 0; i < filteredAccounts.length; i++) {
+                var acc = filteredAccounts[i];
+                var departmentName = acc.department ? acc.department.name : "";
+                var positionName = acc.position ? acc.position.name : "";
+
+                $(".account-table-body").append(`<tr>
+                    <td class="text-center">${acc.id}</td>
+                    <td>${acc.username || ""}</td>
+                    <td>${acc.fullName || ""}</td>
+                    <td>${acc.email || ""}</td>
+                    <td>${departmentName}</td>
+                    <td>${positionName}</td>
+                    <td>${acc.createDate || ""}</td>
+                    <td class="text-center">
+                        <div class="action-btns">
+                            <button type="button" class="btn btn-warning btn-sm" onclick="editAccount(${acc.id})">Sửa</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="deleteAccount(${acc.id})">Xóa</button>
+                        </div>
+                    </td>
+                </tr>`);
+            }
+        },
+        error: function (err) {
+            console.log(err);
+            $(".account-table-body").empty();
+            $(".account-table-body").append(
+                '<tr><td colspan="8" class="text-center text-danger py-4">Không kết nối được tới API Backend!</td></tr>',
+            );
+        },
+    });
+}
+
+// load danh sách department vào thẻ select
+function loadDepartments() {
+    $.ajax({
+        type: "GET",
+        url: "http://localhost:8081/api/v1/departments",
+        dataType: "JSON",
+        success: function (response) {
+            $("#selectDepartment").empty();
+            $("#selectDepartment").append('<option value="">-- Chọn phòng ban --</option>');
+
+            for (var i = 0; i < response.length; i++) {
+                $("#selectDepartment").append(
+                    `<option value="${response[i].id}">${response[i].name}</option>`,
+                );
+            }
+        },
+    });
+}
+
+// load danh sách position vào thẻ select
+function loadPositions() {
+    $.ajax({
+        type: "GET",
+        url: "http://localhost:8081/api/v1/positions",
+        dataType: "JSON",
+        success: function (response) {
+            $("#selectPosition").empty();
+            $("#selectPosition").append('<option value="">-- Chọn chức vụ --</option>');
+
+            for (var i = 0; i < response.length; i++) {
+                $("#selectPosition").append(
+                    `<option value="${response[i].id}">${response[i].name}</option>`,
+                );
+            }
+        },
+    });
+}
+
+// nhấn enter trong ô search để tìm kiếm
+$("#inputSearch").on("keypress", function (e) {
+    if (e.which === 13) {
+        e.preventDefault();
+        loadTable();
+    }
 });
 
-async function loadAccounts() {
-    const tbody = document.getElementById("accountTableBody");
-    try {
-        const response = await fetch(ACCOUNT_API);
-        if (!response.ok) {
-            throw new Error("Không thể tải danh sách Account!");
-        }
-        allAccounts = await response.json();
-        filterAccounts();
-    } catch (error) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="8" class="text-center text-danger py-4">
-                    Lỗi kết nối Backend (${ACCOUNT_API}). Hãy kiểm tra Spring Boot đã chạy chưa!
-                </td>
-            </tr>
-        `;
-        showAlert("Không kết nối được tới API Backend!", "danger");
-    }
-}
-
-async function loadDepartments() {
-    const response = await fetch(DEPARTMENT_API);
-    if (!response.ok) return;
-    const departments = await response.json();
-    const select = document.getElementById("departmentId");
-    select.innerHTML = `<option value="">-- Chọn phòng ban --</option>`;
-    departments.forEach(dept => {
-        select.innerHTML += `<option value="${dept.id}">${escapeHtml(dept.name)}</option>`;
-    });
-}
-
-async function loadPositions() {
-    const response = await fetch(POSITION_API);
-    if (!response.ok) return;
-    const positions = await response.json();
-    const select = document.getElementById("positionId");
-    select.innerHTML = `<option value="">-- Chọn chức vụ --</option>`;
-    positions.forEach(pos => {
-        select.innerHTML += `<option value="${pos.id}">${escapeHtml(pos.name)}</option>`;
-    });
-}
-
-function renderTable(accounts) {
-    const tbody = document.getElementById("accountTableBody");
-    document.getElementById("totalCount").textContent = accounts.length;
-
-    if (accounts.length === 0) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="8" class="text-center text-muted py-4">Không có dữ liệu Account nào.</td>
-            </tr>
-        `;
-        return;
-    }
-
-    tbody.innerHTML = accounts.map(acc => `
-        <tr>
-            <td class="text-center">${acc.id}</td>
-            <td class="fw-semibold">${escapeHtml(acc.username || "")}</td>
-            <td>${escapeHtml(acc.fullName || "")}</td>
-            <td>${escapeHtml(acc.email || "")}</td>
-            <td>${acc.department ? escapeHtml(acc.department.name) : "<span class='text-muted'>Chưa có</span>"}</td>
-            <td>${acc.position ? escapeHtml(acc.position.name) : "<span class='text-muted'>Chưa có</span>"}</td>
-            <td>${acc.createDate || ""}</td>
-            <td class="text-center">
-                <div class="action-btns">
-                    <button class="btn btn-warning btn-sm" onclick="openEditModal(${acc.id})">Sửa</button>
-                    <button class="btn btn-danger btn-sm" onclick="deleteAccount(${acc.id}, '${escapeHtml(acc.username || "")}')">Xóa</button>
-                </div>
-            </td>
-        </tr>
-    `).join("");
-}
-
-function filterAccounts() {
-    const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
-    if (!keyword) {
-        renderTable(allAccounts);
-        return;
-    }
-
-    const filtered = allAccounts.filter(acc =>
-        (acc.username && acc.username.toLowerCase().includes(keyword)) ||
-        (acc.fullName && acc.fullName.toLowerCase().includes(keyword)) ||
-        (acc.email && acc.email.toLowerCase().includes(keyword))
+// xóa account theo id
+function deleteAccount(id) {
+    var confirmDelete = window.confirm(
+        "Bạn có chắc chắn muốn xóa account này không?",
     );
-    renderTable(filtered);
-}
-
-function openCreateModal() {
-    document.getElementById("accountForm").reset();
-    document.getElementById("accountId").value = "";
-    document.getElementById("modalTitle").textContent = "Thêm mới Account";
-    document.getElementById("saveBtn").textContent = "Thêm mới";
-    accountModal.show();
-}
-
-async function openEditModal(id) {
-    const response = await fetch(`${ACCOUNT_API}/${id}`);
-    if (!response.ok) {
-        showAlert("Không tìm thấy Account!", "danger");
-        return;
+    if (confirmDelete) {
+        $.ajax({
+            type: "DELETE",
+            url: "http://localhost:8081/api/v1/accounts/" + id,
+            success: function () {
+                loadTable(); // load lại bảng sau khi xóa
+                alert("Xóa account thành công!");
+            },
+            error: function (err) {
+                console.log(err);
+                alert("Không thể xóa account này (không tồn tại hoặc đang có dữ liệu liên kết)!");
+                loadTable();
+            },
+        });
     }
-    const acc = await response.json();
-
-    document.getElementById("accountId").value = acc.id;
-    document.getElementById("username").value = acc.username || "";
-    document.getElementById("fullName").value = acc.fullName || "";
-    document.getElementById("email").value = acc.email || "";
-    document.getElementById("departmentId").value = acc.department ? acc.department.id : "";
-    document.getElementById("positionId").value = acc.position ? acc.position.id : "";
-
-    document.getElementById("modalTitle").textContent = `Cập nhật Account #${acc.id}`;
-    document.getElementById("saveBtn").textContent = "Cập nhật";
-    accountModal.show();
 }
 
-async function saveAccount(event) {
-    event.preventDefault();
+// tạo mới account
+function create() {
+    // lấy dữ liệu từ input
+    var v_username = $("#inputUsername").val().trim();
+    var v_fullName = $("#inputFullName").val().trim();
+    var v_email = $("#inputEmail").val().trim();
+    var v_departmentId = $("#selectDepartment").val();
+    var v_positionId = $("#selectPosition").val();
 
-    const id = document.getElementById("accountId").value;
-    const departmentId = document.getElementById("departmentId").value;
-    const positionId = document.getElementById("positionId").value;
-
-    const payload = {
-        username: document.getElementById("username").value.trim(),
-        fullName: document.getElementById("fullName").value.trim(),
-        email: document.getElementById("email").value.trim(),
-        department: departmentId ? { id: Number(departmentId) } : null,
-        position: positionId ? { id: Number(positionId) } : null
+    // tạo object account gửi lên api
+    var newAccount = {
+        username: v_username,
+        fullName: v_fullName,
+        email: v_email,
+        department: v_departmentId ? { id: Number(v_departmentId) } : null,
+        position: v_positionId ? { id: Number(v_positionId) } : null,
     };
 
-    const isUpdate = id !== "";
-    const url = isUpdate ? `${ACCOUNT_API}/${id}` : ACCOUNT_API;
-    const method = isUpdate ? "PUT" : "POST";
-
-    const response = await fetch(url, {
-        method: method,
-        headers: {
-            "Content-Type": "application/json"
+    $.ajax({
+        type: "POST",
+        url: "http://localhost:8081/api/v1/accounts",
+        data: JSON.stringify(newAccount), // chuyển object sang json
+        contentType: "application/json",
+        success: function () {
+            resetModal();
+            $("#accountModal").modal("hide"); // đóng modal
+            loadTable(); // load lại danh sách
+            alert("Tạo account thành công!");
         },
-        body: JSON.stringify(payload)
+        error: function (err) {
+            console.log(err);
+            alert("Tạo account thất bại! Kiểm tra lại email/username có bị trùng không.");
+        },
     });
-
-    if (!response.ok) {
-        showAlert("Lưu thất bại! Kiểm tra lại Email/Username có bị trùng không.", "danger");
-        return;
-    }
-
-    accountModal.hide();
-    showAlert(isUpdate ? "Cập nhật Account thành công!" : "Thêm mới Account thành công!", "success");
-    loadAccounts();
 }
 
-async function deleteAccount(id, username) {
-    if (!confirm(`Bạn có chắc muốn xóa Account "${username}" (ID = ${id}) không?`)) {
-        return;
-    }
+// lấy thông tin account theo id để đưa lên modal sửa
+function editAccount(id) {
+    idUpdate = id; // lưu lại id cần update
 
-    const response = await fetch(`${ACCOUNT_API}/${id}`, {
-        method: "DELETE"
+    $.ajax({
+        type: "GET",
+        url: "http://localhost:8081/api/v1/accounts/" + id,
+        dataType: "JSON",
+        success: function (response) {
+            $("#inputUsername").val(response.username);
+            $("#inputFullName").val(response.fullName);
+            $("#inputEmail").val(response.email);
+            $("#selectDepartment").val(response.department ? response.department.id : "");
+            $("#selectPosition").val(response.position ? response.position.id : "");
+            $("#accountModal").modal("show");
+        },
+        error: function (err) {
+            console.log(err);
+            alert("Không tìm thấy account!");
+            resetModal();
+            loadTable();
+        },
     });
+}
 
-    if (!response.ok) {
-        showAlert("Không thể xóa Account này (có thể đang được liên kết ở bảng khác).", "danger");
-        return;
+// cập nhật account
+function update() {
+    // lấy dữ liệu từ input
+    var v_username = $("#inputUsername").val().trim();
+    var v_fullName = $("#inputFullName").val().trim();
+    var v_email = $("#inputEmail").val().trim();
+    var v_departmentId = $("#selectDepartment").val();
+    var v_positionId = $("#selectPosition").val();
+
+    var updateAccount = {
+        username: v_username,
+        fullName: v_fullName,
+        email: v_email,
+        department: v_departmentId ? { id: Number(v_departmentId) } : null,
+        position: v_positionId ? { id: Number(v_positionId) } : null,
+    };
+
+    $.ajax({
+        type: "PUT",
+        url: "http://localhost:8081/api/v1/accounts/" + idUpdate,
+        data: JSON.stringify(updateAccount),
+        contentType: "application/json",
+        success: function () {
+            resetModal();
+            $("#accountModal").modal("hide");
+            alert("Cập nhật account thành công!");
+            loadTable();
+        },
+        error: function (err) {
+            console.log(err);
+            alert("Cập nhật account thất bại! Kiểm tra lại email/username có bị trùng không.");
+        },
+    });
+}
+
+// reset các ô input và idUpdate
+function resetModal() {
+    $("#inputUsername").val("");
+    $("#inputFullName").val("");
+    $("#inputEmail").val("");
+    $("#selectDepartment").val("");
+    $("#selectPosition").val("");
+    idUpdate = -1;
+}
+
+// khi đóng modal thì reset lại form
+$("#accountModal").on("hidden.bs.modal", function () {
+    resetModal();
+});
+
+// khi mở modal thì đổi tiêu đề theo create / update
+$("#accountModal").on("show.bs.modal", function () {
+    $(".modal-title").empty();
+    $(".modal-title").append(
+        idUpdate === -1 ? "Thêm mới Account" : "Cập nhật Account",
+    );
+});
+
+// xử lý lưu (create hoặc update)
+function save(event) {
+    event.preventDefault();
+
+    if (idUpdate === -1) {
+        create();
+    } else {
+        update();
     }
-
-    showAlert("Xóa Account thành công!", "success");
-    loadAccounts();
-}
-
-function showAlert(message, type = "success") {
-    const alertBox = document.getElementById("alertBox");
-    alertBox.innerHTML = `
-        <div class="alert alert-${type} alert-dismissible fade show" role="alert">
-            ${escapeHtml(message)}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    `;
-}
-
-function escapeHtml(text) {
-    return String(text)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
 }

@@ -18,4 +18,29 @@ public class DepartmentServiceImpl implements IDepartmentService {
     public List<Department> findAll() {
         return departmentRepository.findAll();
     }
+
+    @Override
+    public Department findById(Integer id) {
+        return departmentRepository.findById(id).orElse(null);
+    }
+
+    @Override
+    public void create(Department department) {
+        departmentRepository.save(department);
+    }
+
+    @Override
+    public void update(Integer id, Department departmentUpdate) {
+        Department department = departmentRepository.findById(id).orElse(null);
+        if (department == null) {
+            return;
+        }
+        department.setName(departmentUpdate.getName());
+        departmentRepository.save(department);
+    }
+
+    @Override
+    public void deleteById(Integer id) {
+        departmentRepository.deleteById(id);
+    }
 }

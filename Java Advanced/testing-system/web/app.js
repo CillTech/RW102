@@ -255,8 +255,8 @@ $("#accountModal").on("hidden.bs.modal", function () {
 
 // khi mở modal thì đổi tiêu đề theo create / update
 $("#accountModal").on("show.bs.modal", function () {
-    $(".modal-title").empty();
-    $(".modal-title").append(
+    $("#accountModal .modal-title").empty();
+    $("#accountModal .modal-title").append(
         idUpdate === -1 ? "Thêm mới Account" : "Cập nhật Account",
     );
 });
